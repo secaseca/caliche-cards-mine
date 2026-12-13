@@ -52,6 +52,34 @@ import { ReviewPanel } from "../components/ReviewPanel";
 import { FieldConfigModal, type FieldConfigModalState } from "../components/FieldConfigModals";
 import { CardTypesModal, type CardTypesModalState } from "../components/modals/CardTypesModal";
 import { CountersInfoModal } from "../components/modals/CountersInfoModal";
+function getNamedField(card: CardEntity, name: string): string {
+  const names = Array.isArray(card.fieldNames) ? card.fieldNames : [];
+  const values = Array.isArray(card.fieldsHtml) ? card.fieldsHtml : [];
+  const index = names.findIndex((field) => normalizeLabel(String(field ?? "")) === normalizeLabel(name));
+  return index < 0 ? "" : String(values[index] ?? "");
+}
+
+function getPredefinedMcq(card: CardEntity): { options: Array<{ label: string; isCorrect: boolean }>; explanation: string } | null {
+  const labels = ["A", "B", "C", "D"];
+  const fields = labels.map((label) => htmlToText(getNamedField(card, label)).trim());
+  if (fields.some((value) => !value)) return null;
+
+  const correctRaw = htmlToText(getNamedField(card, "Correct")).trim();
+  if (!correctRaw) return null;
+  const letterMatch = /^\s*([A-D])(?:\s*[.)\-:]|\s*$)/i.exec(correctRaw);
+  const correctText = letterMatch ? "" : correctRaw.replace(/^\s*(?:correct(?: answer)?\s*[:=]\s*)/i, "").trim();
+  const correctLetter = letterMatch?.[1]?.toUpperCase();
+  const correctIndex = correctLetter
+    ? labels.indexOf(correctLetter)
+    : fields.findIndex((value) => normalizeChoiceText(value) === normalizeChoiceText(correctText));
+  if (correctIndex < 0) return null;
+
+  return {
+    options: fields.map((label, index) => ({ label, isCorrect: index === correctIndex })),
+    explanation: htmlToText(getNamedField(card, "Explanation")).trim(),
+  };
+}
+
 import { LimitsModal, type LimitsModalState } from "../components/modals/LimitsModal";
 import { LearnedCardsModal, type LearnedCardsModalState } from "../components/modals/LearnedCardsModal";
 import { CardPreviewModal } from "../components/modals/CardPreviewModal";
@@ -841,6 +869,11 @@ export default function Home() {
     }, activePinnedNorm);
   }, [current, activePinnedNorm]);
 
+  const predefinedMcq = useMemo(
+    () => current ? getPredefinedMcq(current.card) : null,
+    [current]
+  );
+
   const mcDecoysForCard = useMemo(() => {
     if (!mcCorrectAnswer) return [];
     const wantsKey = reviewRef ? `${reviewRef.libraryId}:${reviewRef.deckId}` : null;
@@ -851,12 +884,13 @@ export default function Home() {
 
   const mcOptions = useMemo(() => {
     if (!currentId) return [];
+    if (predefinedMcq) {
+      return seededShuffle(predefinedMcq.options, `${currentId}:predefined-mcq`);
+    }
     if (!mcCorrectAnswer) return [];
 
     const seed = `${currentId}:${normalizeChoiceText(mcCorrectAnswer)}`;
     const correctKey = normalizeChoiceText(mcCorrectAnswer);
-
-    // Pick 1–2 from reviewed cards (harder distractors)
     const reviewedDecoys = seededShuffle(
       mcReviewedPool.filter((x) => normalizeChoiceText(x) !== correctKey),
       `${seed}:reviewed`
@@ -864,14 +898,11 @@ export default function Home() {
     const nReviewed = reviewedDecoys.length === 0 ? 0 : 1 + Math.floor(Math.random() * Math.min(2, reviewedDecoys.length));
     const pickedReviewed = reviewedDecoys.slice(0, nReviewed);
     const pickedReviewedKeys = new Set(pickedReviewed.map((x) => normalizeChoiceText(x)));
-
-    // Fill remaining slots to always reach 3 decoys total
     const fillPool = seededShuffle(
       mcDecoysForCard.filter((x) => !pickedReviewedKeys.has(normalizeChoiceText(x))),
       `${seed}:fill`
     );
     const pickedDecoys = [...pickedReviewed, ...fillPool.slice(0, 3 - pickedReviewed.length)];
-
     const uniq: Array<{ label: string; key: string }> = [];
     const seen = new Set<string>();
     const add = (label: string) => {
@@ -880,18 +911,14 @@ export default function Home() {
       seen.add(key);
       uniq.push({ label, key });
     };
-
     add(mcCorrectAnswer);
     for (const d of pickedDecoys) add(d);
-
     if (uniq.length < 2) return [];
-
-    const shuffled = seededShuffle(uniq, `${seed}:options`);
-    return shuffled.map((o) => ({
+    return seededShuffle(uniq, `${seed}:options`).map((o) => ({
       label: o.label,
       isCorrect: o.key === correctKey,
     }));
-  }, [currentId, mcCorrectAnswer, mcDecoysForCard, mcReviewedPool]);
+  }, [currentId, current, predefinedMcq, mcCorrectAnswer, mcDecoysForCard, mcReviewedPool]);
 
   const answerFieldSections = useMemo(() => {
     if (!current) return [];
@@ -1051,7 +1078,7 @@ export default function Home() {
   }, [writePicked]);
 
   const writeIsAvailable = reviewAnswerStyle === "write" && writeExpectedChars.length > 0;
-  const mcCanRun = Boolean(mcCorrectAnswer) && mcDecoysForCard.length > 0;
+  const mcCanRun = Boolean(predefinedMcq) || (Boolean(mcCorrectAnswer) && mcDecoysForCard.length > 0);
   const reverseCanRun = Boolean(reversePromptHtml) && Boolean(reverseCorrectFront) && reverseDecoysForCard.length > 0;
 
 
@@ -1075,7 +1102,7 @@ export default function Home() {
         : ["normal", "write", "multiple-choice", "reverse", "match"];
 
     const canWrite = writeExpectedChars.length > 0;
-    const canMc = Boolean(mcCorrectAnswer) && mcDecoysForCard.length > 0;
+    const canMc = Boolean(predefinedMcq) || (Boolean(mcCorrectAnswer) && mcDecoysForCard.length > 0);
     const canReverse = Boolean(reversePromptHtml) && Boolean(reverseCorrectFront) && reverseDecoysForCard.length > 0;
     const canMatch =
       current?.state.state !== "new" &&
@@ -1509,6 +1536,7 @@ export default function Home() {
             mcSelectedIndex={mcSelectedIndex}
             setMcSelectedIndex={setMcSelectedIndex}
             setMcOutcome={setMcOutcome}
+            mcExplanation={predefinedMcq?.explanation ?? ""}
             mcCanRun={mcCanRun}
             reverseOptions={reverseOptions}
             reverseOutcome={reverseOutcome}
