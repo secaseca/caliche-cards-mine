@@ -11,6 +11,7 @@ export function MultipleChoiceMode({
   setMcSelectedIndex,
   setMcOutcome,
   mcCanRun,
+  mcExplanation,
   reviewBusy,
   currentId,
 }: {
@@ -20,6 +21,7 @@ export function MultipleChoiceMode({
   setMcSelectedIndex: Dispatch<SetStateAction<number | null>>;
   setMcOutcome: Dispatch<SetStateAction<"correct" | "wrong" | null>>;
   mcCanRun: boolean;
+  mcExplanation: string;
   reviewBusy: boolean;
   currentId: number | undefined;
 }) {
@@ -63,6 +65,12 @@ export function MultipleChoiceMode({
               </button>
             ))}
           </div>
+          {mcOutcome !== null && mcExplanation ? (
+            <div className="mt-4 rounded-2xl border border-foreground/10 bg-foreground/5 px-4 py-3 text-sm leading-6">
+              <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-foreground/60">Explanation</div>
+              {mcExplanation}
+            </div>
+          ) : null}
           {mcSelectedIndex !== null && mcOutcome === null && (
             <div className="mt-4 flex justify-center">
               <button
