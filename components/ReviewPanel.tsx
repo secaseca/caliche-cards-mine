@@ -57,6 +57,7 @@ export function ReviewPanel({
   setMcSelectedIndex,
   setMcOutcome,
   mcCanRun,
+  mcExplanation,
   reverseOptions,
   reverseOutcome,
   reverseSelectedIndex,
@@ -119,6 +120,7 @@ export function ReviewPanel({
   setMcSelectedIndex: Dispatch<SetStateAction<number | null>>;
   setMcOutcome: Dispatch<SetStateAction<"correct" | "wrong" | null>>;
   mcCanRun: boolean;
+  mcExplanation: string;
   reverseOptions: ReverseOption[];
   reverseOutcome: "correct" | "wrong" | null;
   reverseSelectedIndex: number | null;
@@ -285,6 +287,7 @@ export function ReviewPanel({
                   setMcSelectedIndex={setMcSelectedIndex}
                   setMcOutcome={setMcOutcome}
                   mcCanRun={mcCanRun}
+                  mcExplanation={mcExplanation}
                   reviewBusy={reviewBusy}
                   currentId={currentId ?? undefined}
                 />
