@@ -617,7 +617,15 @@ export default function Home() {
     [reviewRef]
   );
 
-  const loadNext = useCallback(async (ref: DeckRef, excludeCardId?: number) => {
+  const loadNext = useCallback(async (
+    ref: DeckRef,
+    excludeCardId?: number,
+    modeOptions?: { skipNew?: boolean; onlyNew?: boolean }
+  ) => {
+    // Use explicit mode options for the first card before React state has rerendered.
+    const skipNew = modeOptions?.skipNew ?? reviewSkipNew;
+    const onlyNew = modeOptions?.onlyNew ?? reviewOnlyNew;
+
     // Show the next card ASAP; refresh overview in the background.
     const seq = (loadNextSeqRef.current += 1);
     const key = `${ref.libraryId}:${ref.deckId}`;
@@ -626,8 +634,8 @@ export default function Home() {
       learnAheadMs: 60 * 60 * 1000,
       learnAheadMode: "learn+relearn",
       excludeCardId,
-      skipNew: reviewSkipNew,
-      onlyNew: reviewOnlyNew,
+      skipNew,
+      onlyNew,
     });
 
     // If nothing was found while excluding the just-answered card, retry without
@@ -638,8 +646,8 @@ export default function Home() {
       next = await getNextCard(ref, {
         learnAheadMs: 60 * 60 * 1000,
         learnAheadMode: "learn+relearn",
-        skipNew: reviewSkipNew,
-        onlyNew: reviewOnlyNew,
+        skipNew,
+        onlyNew,
       });
     }
 
@@ -694,8 +702,12 @@ export default function Home() {
   async function beginReview(libraryId: string, deckId: number, opts?: { skipNew?: boolean; onlyNew?: boolean }) {
     if (syncBusy) return;
     setError(null);
-    setReviewSkipNew(opts?.skipNew ?? false);
-    setReviewOnlyNew(opts?.onlyNew ?? false);
+    const reviewFilters = {
+      skipNew: opts?.skipNew ?? false,
+      onlyNew: opts?.onlyNew ?? false,
+    };
+    setReviewSkipNew(reviewFilters.skipNew);
+    setReviewOnlyNew(reviewFilters.onlyNew);
     setReviewBusy(true);
 
     const ref: DeckRef = { libraryId, deckId };
@@ -768,7 +780,7 @@ export default function Home() {
 
       // Show the first card ASAP. `startStudySession` can be expensive (it scans
       // card states to unbury), so run it in the background.
-      await loadNext(ref);
+      await loadNext(ref, undefined, reviewFilters);
       window.setTimeout(() => {
         void startStudySession(ref).catch(() => {
           // Best-effort cleanup; ignore failures.
