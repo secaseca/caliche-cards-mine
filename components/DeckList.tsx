@@ -33,6 +33,7 @@ export function DeckList({
   onLoadDemoDecks,
   onStartReview,
   onStartReviewDueOnly,
+  onStartReviewNewOnly,
   onRename,
   onResetProgress,
   onDelete,
@@ -59,6 +60,7 @@ export function DeckList({
   onLoadDemoDecks: () => void;
   onStartReview: (libraryId: string, deckId: number) => void;
   onStartReviewDueOnly: (libraryId: string, deckId: number) => void;
+  onStartReviewNewOnly: (libraryId: string, deckId: number) => void;
   onRename: (libraryId: string, deckId: number, name: string) => void;
   onResetProgress: (args: { libraryId: string; deckId: number; deckName: string }) => void;
   onDelete: (libraryId: string, deckId: number) => void;
@@ -267,6 +269,18 @@ export function DeckList({
                               disabled={syncBusy}
                             >
                               Practice due only
+                            </button>
+
+                            <button
+                              type="button"
+                              className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-foreground/5"
+                              onClick={() => {
+                                setOpenDeckMenu(null);
+                                onStartReviewNewOnly(lib.id, d.id);
+                              }}
+                              disabled={syncBusy}
+                            >
+                              Practice new only
                             </button>
 
                             <div className="my-1 border-t border-foreground/10" />

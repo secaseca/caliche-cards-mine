@@ -470,6 +470,9 @@ type GetNextCardOptions = {
 
   // When true, never offer new cards regardless of newPerDay.
   skipNew?: boolean;
+
+  // When true, only offer new cards and skip learning/review cards.
+  onlyNew?: boolean;
 };
 
 async function pickDueUpTo(
@@ -737,9 +740,9 @@ export async function getNextCard(ref: DeckRef, options: GetNextCardOptions = {}
   const excludeCardId = options.excludeCardId ?? null;
 
   // a) learn/relearn due NOW (never use learn-ahead here)
-  const learn =
-    (await pickDueUpTo(ref, "learn", now, now)) ??
-    (await pickDueUpTo(ref, "relearn", now, now));
+  const learn = options.onlyNew
+    ? null
+    : (await pickDueUpTo(ref, "learn", now, now)) ?? (await pickDueUpTo(ref, "relearn", now, now));
   if (learn) {
     const card = await db.cards.get([ref.libraryId, learn.cardId]);
     if (!card) return null;
@@ -747,7 +750,7 @@ export async function getNextCard(ref: DeckRef, options: GetNextCardOptions = {}
   }
 
   // b/c) review + new (both respect daily limits) — interleave instead of exhausting reviews first.
-  const canReview = reviewDone < cfg.reviewsPerDay;
+  const canReview = !options.onlyNew && reviewDone < cfg.reviewsPerDay;
   const canNew = !options.skipNew && newDone < cfg.newPerDay;
 
   const tryPickReview = async (): Promise<NextCard | null> => {
@@ -767,6 +770,8 @@ export async function getNextCard(ref: DeckRef, options: GetNextCardOptions = {}
     if (!card) return null;
     return { card, state: nextNew };
   };
+
+  if (options.onlyNew) return tryPickNew();
 
   if (canReview || canNew) {
     // When both types are available, pick randomly with a slight bias toward new cards.

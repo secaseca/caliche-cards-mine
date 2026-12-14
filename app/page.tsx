@@ -140,6 +140,7 @@ export default function Home() {
   const [reverseFrontPoolKey, setReverseFrontPoolKey] = useState<string | null>(null);
   const [reviewRef, setReviewRef] = useState<DeckRef | null>(null);
   const [reviewSkipNew, setReviewSkipNew] = useState(false);
+  const [reviewOnlyNew, setReviewOnlyNew] = useState(false);
   const [current, setCurrent] = useState<NextCard | null>(null);
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewOverview, setReviewOverview] = useState<DeckOverview | null>(null);
@@ -625,6 +626,7 @@ export default function Home() {
       learnAheadMode: "learn+relearn",
       excludeCardId,
       skipNew: reviewSkipNew,
+      onlyNew: reviewOnlyNew,
     });
 
     // If nothing was found while excluding the just-answered card, retry without
@@ -636,6 +638,7 @@ export default function Home() {
         learnAheadMs: 60 * 60 * 1000,
         learnAheadMode: "learn+relearn",
         skipNew: reviewSkipNew,
+        onlyNew: reviewOnlyNew,
       });
     }
 
@@ -660,7 +663,7 @@ export default function Home() {
       .catch(() => {
         // Ignore: overview is best-effort UI state.
       });
-  }, [reviewSkipNew]);
+  }, [reviewSkipNew, reviewOnlyNew]);
 
   // Keep a lightweight clock for countdown UI.
   useEffect(() => {
@@ -687,10 +690,11 @@ export default function Home() {
     return () => window.clearTimeout(id);
   }, [mode, reviewRef, current, reviewOverview?.nextAvailableTs, reviewOverview?.nextDueTs, loadNext]);
 
-  async function beginReview(libraryId: string, deckId: number, opts?: { skipNew?: boolean }) {
+  async function beginReview(libraryId: string, deckId: number, opts?: { skipNew?: boolean; onlyNew?: boolean }) {
     if (syncBusy) return;
     setError(null);
     setReviewSkipNew(opts?.skipNew ?? false);
+    setReviewOnlyNew(opts?.onlyNew ?? false);
     setReviewBusy(true);
 
     const ref: DeckRef = { libraryId, deckId };
@@ -795,6 +799,16 @@ export default function Home() {
     setActiveLibraryId(libraryId);
     updateLibrary(libraryId, (item) => ({ ...item, selectedDeckId: deckId }));
     void beginReview(libraryId, deckId, { skipNew: true });
+  }
+
+  function startReviewNewOnly(libraryId: string, deckId: number) {
+    if (syncBusy) return;
+    const lib = libraries.find((l) => l.id === libraryId) ?? null;
+    if (!lib) return;
+
+    setActiveLibraryId(libraryId);
+    updateLibrary(libraryId, (item) => ({ ...item, selectedDeckId: deckId }));
+    void beginReview(libraryId, deckId, { onlyNew: true });
   }
 
   async function onAnswer(result: "fail" | "pass") {
@@ -1485,6 +1499,7 @@ export default function Home() {
             onLoadDemoDecks={() => void onLoadDemoDecks()}
             onStartReview={startReviewFor}
             onStartReviewDueOnly={startReviewDueOnly}
+            onStartReviewNewOnly={startReviewNewOnly}
             onRename={renameDeck}
             onResetProgress={onResetDeckProgress}
             onDelete={(lid, did) => void deleteDeck(lid, did)}
