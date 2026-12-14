@@ -16,6 +16,9 @@ export type DeckConfig = {
   // UI preference: whether the "Card info" dropdown should be open by default.
   cardInfoOpenByDefault: boolean;
 
+  // UI preference: choose randomly among currently available cards.
+  randomizeDeckOrder: boolean;
+
   // UI preference: which answer styles may be shown during review.
   answerStyles: ReviewAnswerStyle[];
 
@@ -58,6 +61,9 @@ export type DeckEntity = {
 
   // UI preference (not used by scheduler).
   cardInfoOpenByDefault?: boolean;
+
+  // UI preference: choose randomly among currently available cards.
+  randomizeDeckOrder?: boolean;
 
   // UI preference (not used by scheduler).
   answerStyles?: ReviewAnswerStyle[];

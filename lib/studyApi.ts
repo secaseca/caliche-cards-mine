@@ -49,7 +49,7 @@ export type DeckOverview = {
   // Number of distinct calendar days (local timezone) with at least one review.
   daysStudied: number;
 
-  config: Pick<DeckConfig, "newPerDay" | "reviewsPerDay" | "cardInfoOpenByDefault" | "answerStyles" | "writeLanguage" | "hiddenFieldLabels" | "pinnedBackFieldLabels" | "easeFactor">;
+  config: Pick<DeckConfig, "newPerDay" | "reviewsPerDay" | "cardInfoOpenByDefault" | "randomizeDeckOrder" | "answerStyles" | "writeLanguage" | "hiddenFieldLabels" | "pinnedBackFieldLabels" | "easeFactor">;
 };
 
 function sanitizeAnswerStyles(raw: unknown): ReviewAnswerStyle[] {
@@ -90,6 +90,7 @@ export async function getDeckConfig(ref: DeckRef): Promise<DeckConfig> {
     newPerDay: d.newPerDay,
     reviewsPerDay: d.reviewsPerDay,
     cardInfoOpenByDefault: Boolean(d.cardInfoOpenByDefault),
+    randomizeDeckOrder: Boolean(d.randomizeDeckOrder),
     answerStyles: sanitizeAnswerStyles(d.answerStyles),
     writeLanguage: sanitizeWriteLanguage(d.writeLanguage),
     hiddenFieldLabels: Array.isArray(d.hiddenFieldLabels) ? d.hiddenFieldLabels : [],
@@ -152,6 +153,36 @@ export async function setDeckCardInfoOpenByDefault(
       cardInfoOpenByDefault: next,
       answerStyles: DEFAULT_DECK_CONFIG.answerStyles,
       writeLanguage: DEFAULT_DECK_CONFIG.writeLanguage,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+}
+
+export async function setDeckRandomizeDeckOrder(ref: DeckRef, randomizeDeckOrder: boolean): Promise<void> {
+  const db = getStudyDb();
+  const next = Boolean(randomizeDeckOrder);
+  const now = Date.now();
+
+  const updated = await db.decks.update([ref.libraryId, ref.deckId], {
+    randomizeDeckOrder: next,
+    updatedAt: now,
+  });
+
+  if (updated === 0) {
+    await db.decks.put({
+      libraryId: ref.libraryId,
+      deckId: ref.deckId,
+      name: "",
+      newPerDay: DEFAULT_DECK_CONFIG.newPerDay,
+      reviewsPerDay: DEFAULT_DECK_CONFIG.reviewsPerDay,
+      cardInfoOpenByDefault: DEFAULT_DECK_CONFIG.cardInfoOpenByDefault,
+      randomizeDeckOrder: next,
+      answerStyles: DEFAULT_DECK_CONFIG.answerStyles,
+      writeLanguage: DEFAULT_DECK_CONFIG.writeLanguage,
+      hiddenFieldLabels: DEFAULT_DECK_CONFIG.hiddenFieldLabels,
+      pinnedBackFieldLabels: DEFAULT_DECK_CONFIG.pinnedBackFieldLabels,
+      easeFactor: DEFAULT_DECK_CONFIG.easeFactor,
       createdAt: now,
       updatedAt: now,
     });
@@ -338,6 +369,7 @@ export async function upsertImportedDeck(libraryId: string, imported: ImportedDe
         reviewsPerDay: prev?.reviewsPerDay ?? DEFAULT_DECK_CONFIG.reviewsPerDay,
         cardInfoOpenByDefault:
           prev?.cardInfoOpenByDefault ?? DEFAULT_DECK_CONFIG.cardInfoOpenByDefault,
+        randomizeDeckOrder: prevAny?.randomizeDeckOrder === true,
         answerStyles: sanitizeAnswerStyles(prevAny?.answerStyles),
         writeLanguage: sanitizeWriteLanguage(prevAny?.writeLanguage),
         hiddenFieldLabels: Array.isArray(prevAny?.hiddenFieldLabels)
@@ -440,20 +472,26 @@ async function getTodayCounts(ref: DeckRef, now: number): Promise<{ newDone: num
   return { newDone, reviewDone };
 }
 
-async function pickDue(ref: DeckRef, state: StudyState, now: number): Promise<CardStateEntity | null> {
+async function pickDue(
+  ref: DeckRef,
+  state: StudyState,
+  now: number,
+  options?: { randomPick?: boolean }
+): Promise<CardStateEntity | null> {
   const db = getStudyDb();
-
-  const batch = await db.cardStates
+  const query = db.cardStates
     .where("[libraryId+deckId+state+due]")
-    .between([ref.libraryId, ref.deckId, state, 0], [ref.libraryId, ref.deckId, state, now], true, true)
-    .limit(50)
-    .toArray();
+    .between([ref.libraryId, ref.deckId, state, 0], [ref.libraryId, ref.deckId, state, now], true, true);
+  const batch = options?.randomPick
+    ? await query.toArray()
+    : await query.limit(50).toArray();
 
-  for (const s of batch) {
-    if (isAvailable(s, now)) return s;
+  const candidates = batch.filter((s) => isAvailable(s, now));
+  if (candidates.length === 0) return null;
+  if (options?.randomPick) {
+    return candidates[Math.floor(Math.random() * candidates.length)] ?? null;
   }
-
-  return null;
+  return candidates[0] ?? null;
 }
 
 type GetNextCardOptions = {
@@ -484,16 +522,15 @@ async function pickDueUpTo(
 ): Promise<CardStateEntity | null> {
   const db = getStudyDb();
 
-  const batch = await db.cardStates
+  const query = db.cardStates
     .where("[libraryId+deckId+state+due]")
     .between(
       [ref.libraryId, ref.deckId, state, 0],
       [ref.libraryId, ref.deckId, state, maxDue],
       true,
       true
-    )
-    .limit(50)
-    .toArray();
+    );
+  const batch = options?.randomPick ? await query.toArray() : await query.limit(50).toArray();
 
   const candidates = batch
     .filter((s) => isAvailable(s, now))
@@ -719,6 +756,7 @@ export async function getDeckOverview(ref: DeckRef): Promise<DeckOverview> {
       newPerDay: cfg.newPerDay,
       reviewsPerDay: cfg.reviewsPerDay,
       cardInfoOpenByDefault: cfg.cardInfoOpenByDefault,
+      randomizeDeckOrder: cfg.randomizeDeckOrder,
       answerStyles: cfg.answerStyles,
       writeLanguage: cfg.writeLanguage,
       hiddenFieldLabels: cfg.hiddenFieldLabels,
@@ -740,9 +778,11 @@ export async function getNextCard(ref: DeckRef, options: GetNextCardOptions = {}
   const excludeCardId = options.excludeCardId ?? null;
 
   // a) learn/relearn due NOW (never use learn-ahead here)
+  const randomizeDeckOrder = cfg.randomizeDeckOrder;
   const learn = options.onlyNew
     ? null
-    : (await pickDueUpTo(ref, "learn", now, now)) ?? (await pickDueUpTo(ref, "relearn", now, now));
+    : (await pickDueUpTo(ref, "learn", now, now, { randomPick: randomizeDeckOrder })) ??
+      (await pickDueUpTo(ref, "relearn", now, now, { randomPick: randomizeDeckOrder }));
   if (learn) {
     const card = await db.cards.get([ref.libraryId, learn.cardId]);
     if (!card) return null;
@@ -755,7 +795,7 @@ export async function getNextCard(ref: DeckRef, options: GetNextCardOptions = {}
 
   const tryPickReview = async (): Promise<NextCard | null> => {
     if (!canReview) return null;
-    const review = await pickDue(ref, "review", now);
+    const review = await pickDue(ref, "review", now, { randomPick: randomizeDeckOrder });
     if (!review) return null;
     const card = await db.cards.get([ref.libraryId, review.cardId]);
     if (!card) return null;
@@ -764,7 +804,7 @@ export async function getNextCard(ref: DeckRef, options: GetNextCardOptions = {}
 
   const tryPickNew = async (): Promise<NextCard | null> => {
     if (!canNew) return null;
-    const nextNew = await pickDue(ref, "new", now);
+    const nextNew = await pickDue(ref, "new", now, { randomPick: randomizeDeckOrder });
     if (!nextNew) return null;
     const card = await db.cards.get([ref.libraryId, nextNew.cardId]);
     if (!card) return null;

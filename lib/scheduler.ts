@@ -6,6 +6,7 @@ export const DEFAULT_DECK_CONFIG: DeckConfig = {
   newPerDay: 10,
   reviewsPerDay: 200,
   cardInfoOpenByDefault: false,
+  randomizeDeckOrder: false,
   answerStyles: ["normal", "write", "multiple-choice", "reverse", "match"],
   writeLanguage: "en",
   hiddenFieldLabels: [],

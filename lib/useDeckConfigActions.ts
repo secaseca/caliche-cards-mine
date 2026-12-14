@@ -14,6 +14,7 @@ import {
   setDeckNewPerDay,
   setDeckPinnedBackFieldLabels,
   setDeckReviewsPerDay,
+  setDeckRandomizeDeckOrder,
   setDeckWriteLanguage,
   type DeckOverview,
 } from "./studyApi";
@@ -85,6 +86,21 @@ export function useDeckConfigActions({
         const existing = prev[key];
         if (!existing) return prev;
         return { ...prev, [key]: { ...existing, config: { ...existing.config, cardInfoOpenByDefault: Boolean(next) } } };
+      });
+      await refreshOverview(libraryId, deckId);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [reviewRef]
+  );
+
+  const commitDeckRandomizeDeckOrder = useCallback(
+    async (libraryId: string, deckId: number, next: boolean) => {
+      await setDeckRandomizeDeckOrder({ libraryId, deckId }, next);
+      setDeckOverviews((prev) => {
+        const key = `${libraryId}:${deckId}`;
+        const existing = prev[key];
+        if (!existing) return prev;
+        return { ...prev, [key]: { ...existing, config: { ...existing.config, randomizeDeckOrder: Boolean(next) } } };
       });
       await refreshOverview(libraryId, deckId);
     },
@@ -172,6 +188,7 @@ export function useDeckConfigActions({
     commitNewPerDay,
     commitReviewsPerDay,
     commitCardInfoDefaultOpen,
+    commitDeckRandomizeDeckOrder,
     commitDeckEaseFactor,
     commitDeckAnswerStyles,
     commitDeckWriteLanguage,

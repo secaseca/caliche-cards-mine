@@ -330,6 +330,7 @@ export default function Home() {
     commitNewPerDay,
     commitReviewsPerDay,
     commitCardInfoDefaultOpen,
+    commitDeckRandomizeDeckOrder,
     commitDeckEaseFactor,
     commitDeckAnswerStyles,
     commitDeckWriteLanguage,
@@ -1504,6 +1505,7 @@ export default function Home() {
             onResetProgress={onResetDeckProgress}
             onDelete={(lid, did) => void deleteDeck(lid, did)}
             onCardInfoToggle={(lid, did, open) => void commitCardInfoDefaultOpen(lid, did, open)}
+            onRandomizeDeckOrderToggle={(lid, did, randomize) => void commitDeckRandomizeDeckOrder(lid, did, randomize)}
             onWriteLanguageChange={(lid, did, lang) => void commitDeckWriteLanguage(lid, did, lang)}
             onGetFieldNames={getDeckFieldNames}
             onReimportApkg={(lid, file) => void onReimportApkg(lid, file)}

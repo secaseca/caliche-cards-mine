@@ -81,6 +81,7 @@ type DeckConfigPayload = {
   newPerDay: number;
   reviewsPerDay: number;
   cardInfoOpenByDefault?: boolean;
+  randomizeDeckOrder?: boolean;
   writeLanguage?: "en" | "fr" | "es";
   answerStyles?: string[];
   hiddenFieldLabels?: string[];
@@ -170,6 +171,7 @@ export async function POST(req: NextRequest) {
       newPerDay: typeof d.newPerDay === "number" ? d.newPerDay : Number(d.newPerDay),
       reviewsPerDay: typeof d.reviewsPerDay === "number" ? d.reviewsPerDay : Number(d.reviewsPerDay),
       cardInfoOpenByDefault: Boolean((d as { cardInfoOpenByDefault?: unknown }).cardInfoOpenByDefault),
+      randomizeDeckOrder: Boolean((d as { randomizeDeckOrder?: unknown }).randomizeDeckOrder),
       writeLanguage: sanitizeWriteLanguage((d as { writeLanguage?: unknown }).writeLanguage),
       updatedAt: typeof d.updatedAt === "number" ? d.updatedAt : Number(d.updatedAt),
     }))
@@ -181,6 +183,7 @@ export async function POST(req: NextRequest) {
       newPerDay: Number.isFinite(d.newPerDay) ? Math.max(0, Math.floor(d.newPerDay)) : 0,
       reviewsPerDay: Number.isFinite(d.reviewsPerDay) ? Math.max(0, Math.floor(d.reviewsPerDay)) : 0,
       cardInfoOpenByDefault: Boolean(d.cardInfoOpenByDefault),
+      randomizeDeckOrder: Boolean(d.randomizeDeckOrder),
       writeLanguage: sanitizeWriteLanguage(d.writeLanguage),
       hiddenFieldLabels: Array.isArray((d as { hiddenFieldLabels?: unknown }).hiddenFieldLabels)
         ? ((d as { hiddenFieldLabels: unknown[] }).hiddenFieldLabels).filter((l) => typeof l === "string") as string[]

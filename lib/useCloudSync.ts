@@ -50,6 +50,7 @@ type ProgressPullResponse = {
     newPerDay: number;
     reviewsPerDay: number;
     cardInfoOpenByDefault?: boolean;
+    randomizeDeckOrder?: boolean;
     writeLanguage?: "en" | "fr" | "es";
     answerStyles?: string[];
     hiddenFieldLabels?: string[];
@@ -1234,6 +1235,7 @@ async function onSyncFromCloud(opts?: { silent?: boolean }) {
               newPerDay: d.newPerDay,
               reviewsPerDay: d.reviewsPerDay,
               cardInfoOpenByDefault: Boolean((d as { cardInfoOpenByDefault?: unknown }).cardInfoOpenByDefault),
+              randomizeDeckOrder: Boolean((d as { randomizeDeckOrder?: unknown }).randomizeDeckOrder),
               writeLanguage: sanitizeWriteLanguage((d as { writeLanguage?: unknown }).writeLanguage),
               answerStyles: Array.isArray((d as { answerStyles?: unknown }).answerStyles)
                 ? (d as { answerStyles: string[] }).answerStyles
@@ -1363,6 +1365,9 @@ async function onSyncFromCloud(opts?: { silent?: boolean }) {
               newPerDay: Math.max(0, Math.floor(Number(cfg.newPerDay) || 0)),
               reviewsPerDay: Math.max(0, Math.floor(Number(cfg.reviewsPerDay) || 0)),
               cardInfoOpenByDefault: Boolean((cfg as { cardInfoOpenByDefault?: unknown }).cardInfoOpenByDefault),
+              randomizeDeckOrder: typeof (cfg as { randomizeDeckOrder?: unknown }).randomizeDeckOrder === "boolean"
+                ? Boolean((cfg as { randomizeDeckOrder?: unknown }).randomizeDeckOrder)
+                : Boolean(local?.randomizeDeckOrder),
               writeLanguage: sanitizeWriteLanguage((cfg as { writeLanguage?: unknown }).writeLanguage),
               answerStyles: (() => {
                 const remote = (cfg as { answerStyles?: unknown }).answerStyles;

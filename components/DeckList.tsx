@@ -38,6 +38,7 @@ export function DeckList({
   onResetProgress,
   onDelete,
   onCardInfoToggle,
+  onRandomizeDeckOrderToggle,
   onWriteLanguageChange,
   onGetFieldNames,
   onReimportApkg,
@@ -65,6 +66,7 @@ export function DeckList({
   onResetProgress: (args: { libraryId: string; deckId: number; deckName: string }) => void;
   onDelete: (libraryId: string, deckId: number) => void;
   onCardInfoToggle: (libraryId: string, deckId: number, open: boolean) => void;
+  onRandomizeDeckOrderToggle: (libraryId: string, deckId: number, randomize: boolean) => void;
   onWriteLanguageChange: (libraryId: string, deckId: number, lang: "en" | "fr" | "es") => void;
   onGetFieldNames: (libraryId: string, deckId: number) => Promise<string[]>;
   onReimportApkg: (libraryId: string, file: File) => void;
@@ -364,6 +366,18 @@ export function DeckList({
                                   className="h-4 w-4"
                                   checked={Boolean(overview?.config.cardInfoOpenByDefault)}
                                   onChange={(e) => onCardInfoToggle(lib.id, d.id, e.currentTarget.checked)}
+                                />
+                              </label>
+                            </div>
+
+                            <div className="px-3 py-2">
+                              <label className="flex items-center justify-between gap-3 text-xs text-foreground/70">
+                                <span>Randomise deck order</span>
+                                <input
+                                  type="checkbox"
+                                  className="h-4 w-4"
+                                  checked={Boolean(overview?.config.randomizeDeckOrder)}
+                                  onChange={(e) => onRandomizeDeckOrderToggle(lib.id, d.id, e.currentTarget.checked)}
                                 />
                               </label>
                             </div>
